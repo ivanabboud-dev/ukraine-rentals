@@ -181,5 +181,8 @@ Edit the file if yours are somewhere else.
   `127.0.0.1` to `EnvironmentVariables` the same way.
 - macOS lists it in System Settings, General, Login Items, under "Allow in the Background",
   most likely as "node". Switching it off there disables it.
-- It does not keep the Mac awake. A Mac that sleeps or is switched off sends nothing, and the
-  public page shows how old its copy is.
+- It keeps the Mac from sleeping while it is plugged in (`caffeinate -s`). The screen can still
+  turn off. On battery the Mac sleeps as usual, and with the lid closed it may sleep too. A Mac
+  that sleeps or is switched off sends nothing, and the public page shows how old its copy is.
+- To let the Mac sleep again, remove the lines `/usr/bin/caffeinate` and `-s` from
+  `ProgramArguments` in the installed file, then stop it and load it again.

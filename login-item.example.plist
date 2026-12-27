@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   macOS login item for the dashboard. It starts the dashboard with publishing on at login and
-  starts it again if it stops. The README says how to install and remove it.
+  starts it again if it stops. "caffeinate -s" keeps the Mac from sleeping while it is plugged in
+  and the dashboard runs. The README says how to install and remove it.
   Replace /Users/YOU with your home folder (launchd does not understand ~).
 -->
 <plist version="1.0">
@@ -11,6 +12,8 @@
   <string>local.ukraine-rentals.dashboard</string>
   <key>ProgramArguments</key>
   <array>
+    <string>/usr/bin/caffeinate</string>
+    <string>-s</string>
     <string>/opt/homebrew/bin/node</string>
     <string>/Users/YOU/Documents/Ukraine-Rentals/server.mjs</string>
     <string>--publish</string>
