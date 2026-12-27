@@ -26,10 +26,10 @@ Only one copy can run on a port. A second one stops at once and says the port is
   find it, so one missed page never makes a listing vanish and come back. A restart within the
   hour does not read everything again.
 - Every 3 hours: the frontline map. Every 6 hours: exchange rates.
-- At start and before each full read the dashboard checks that the network is up. If it is not
-  (right after a login or a wake-up), it waits: up to 3 minutes at start, up to 10 minutes
-  before a full read. A read started with no network would fail, and the next one is an hour
-  later.
+- At start, and before each full read, map refresh and rates refresh, the dashboard checks that
+  the network is up. If it is not (right after a login or a wake-up), it waits: up to 3 minutes
+  at start, up to 10 minutes before the others. A read started with no network would fail, and
+  the next one is an hour or more later.
 - The page asks the server for changes every 20 seconds and updates without a reload. The
   public page gets a new copy every 5 minutes and checks for one every minute.
 
@@ -176,6 +176,9 @@ Edit the file if yours are somewhere else.
   in use". To run the dashboard by hand, stop the login item first.
 - To change the pace, add `REBUILD_EVERY_MIN` to `EnvironmentVariables` in the installed file,
   then stop it and load it again with the `bootstrap` command above.
+- The dashboard answers other devices on whatever Wi-Fi the Mac has joined, at every login. It
+  only serves this read-only list. To answer on the Mac only, add `HOST` with the value
+  `127.0.0.1` to `EnvironmentVariables` the same way.
 - macOS lists it in System Settings, General, Login Items, under "Allow in the Background",
   most likely as "node". Switching it off there disables it.
 - It does not keep the Mac awake. A Mac that sleeps or is switched off sends nothing, and the

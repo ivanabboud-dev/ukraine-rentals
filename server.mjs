@@ -831,8 +831,9 @@ async function main() {
     setInterval(fullSweep, CFG.fullMs);
   }, fullIn);
   setInterval(quickPoll, CFG.quickMs);
-  setInterval(() => refreshFront().then((changed) => changed && publish()), CFG.frontMs);
-  setInterval(refreshRates, CFG.ratesMs);
+  // These two also wait for the network: after a wake-up their timers fire before the Wi-Fi is back.
+  setInterval(() => online('frontline map refresh').then(refreshFront).then((changed) => changed && publish()), CFG.frontMs);
+  setInterval(() => online('exchange rate refresh').then(refreshRates), CFG.ratesMs);
   setInterval(() => unsaved && !sweep.running && persist(), 10 * 60 * 1000);
   if (PUBLISH) {
     log(`public copy: on. Sent every ${STATIC_EVERY_SEC / 60} min while this runs.`);
