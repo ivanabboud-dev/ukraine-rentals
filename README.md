@@ -102,6 +102,10 @@ this repository's `page-data` release and starts the "Publish page" workflow. Th
 the page files and puts both online with GitHub Pages. It needs the GitHub command line tool
 (`gh`), signed in to an account that can write to this repository.
 
+A copy was online about 30 seconds after it was sent (measured on 27 December 2026), and an
+open page looks for a new copy every 2 minutes. So the public page is at most about 18 minutes
+behind the dashboard, and usually less.
+
 GitHub's own servers never read the listing sites. That was tried on 27 December 2026: LUN
 answers them with a bot check (HTTP 403), and LUN carries about three in four listings.
 
