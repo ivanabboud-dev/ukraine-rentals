@@ -3,8 +3,6 @@
 A live list of 2-room and 3-room flats and houses for long-term rent in Ukraine, with prices and
 locations. Places near the front line are left out. The page is in English and Russian.
 
-Public page: https://ivanabboud-dev.github.io/ukraine-rentals/ (rebuilt about every 15 minutes).
-
 ## Start it on your own computer
 
 In this folder:
@@ -91,9 +89,14 @@ so a copy with a gap in it is never published over a good one.
 
 ## The public page
 
-GitHub runs `.github/workflows/refresh.yml` every 15 minutes (its timer can run late), builds the
-data with `--once` and publishes the `public` folder with GitHub Pages. The listings saved between
-runs live in the workflow's cache, not in the repository.
+Not switched on yet. Tested on 27 December 2026: GitHub's servers can read the frontline map,
+the exchange rates and DOM.RIA, but LUN answers them with a bot check (HTTP 403). A build there
+would carry DOM.RIA only, so `--once` stops without publishing. Until that is decided, the
+workflow in `.github/workflows/refresh.yml` runs by hand only and publishes nothing.
+
+The plan it was written for: GitHub runs the workflow every 15 minutes (its timer can run late),
+builds the data with `--once` and publishes the `public` folder with GitHub Pages. The listings
+saved between runs live in the workflow's cache, not in the repository.
 
 - If a run fails, the last good copy stays up and the page shows how old it is.
 - The page asks search engines not to list it (`noindex` in `public/index.html`).
