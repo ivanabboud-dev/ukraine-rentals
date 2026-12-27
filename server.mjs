@@ -1,7 +1,7 @@
 // Ukraine rentals: live feed and local web server.
 //
 //   node server.mjs          start the live dashboard at http://localhost:4820
-//   node server.mjs --publish  the same, and also send a copy to the public page every 15 minutes.
+//   node server.mjs --publish  the same, and also send a copy to the public page every 5 minutes.
 //                            Needs the GitHub command line tool (gh), signed in.
 //   node server.mjs --once   refresh once, write public/data/*.json, then exit (for a static host).
 //                            Exits with an error, and should not be published, if a source or the
@@ -31,7 +31,7 @@ const OUT_DIR = path.join(PUBLIC_DIR, 'data');
 const ONCE = process.argv.includes('--once');
 const PUBLISH = process.argv.includes('--publish') && !ONCE;
 // How often a static copy is rebuilt: the pace of --publish, and what the page is told to expect.
-const STATIC_EVERY_SEC = Math.max(5, Number(process.env.REBUILD_EVERY_MIN) || 15) * 60;
+const STATIC_EVERY_SEC = Math.max(5, Number(process.env.REBUILD_EVERY_MIN) || 5) * 60;
 const PORT = Number(process.env.PORT || 4820);
 const HOST = process.env.HOST || '0.0.0.0';
 
@@ -552,7 +552,7 @@ async function pushPublicCopy() {
   if (pushState.busy || now < pushState.nextTryAt || now - pushState.lastAt < STATIC_EVERY_SEC) return;
   const problems = copyProblems(false);
   if (problems.length) {
-    const note = `public copy not sent: ${problems.join('; ')}. Checking again each minute.`;
+    const note = `public copy not sent: ${problems.join('; ')}. Checking again shortly.`;
     if (note !== pushState.lastNote) log(note);
     pushState.lastNote = note;
     return;
@@ -574,18 +574,19 @@ async function pushPublicCopy() {
     await runTool('tar', ['-czf', archive, ...plain, '-C', PUBLISH_DIR, ...Object.keys(files)], 60000);
     pushState.lastNote = '';
     if (PUBLISH_DRY_RUN) {
-      pushState.lastAt = nowSec();
+      pushState.lastAt = now;
       log(`public copy packed, not sent (dry run): ${sent}.`);
       return;
     }
     await runTool('gh', ['release', 'upload', PUBLISH_RELEASE, archive, '--clobber'], 180000);
     await runTool('gh', ['workflow', 'run', PUBLISH_WORKFLOW, '--ref', 'main'], 60000);
-    // Only a send that went through starts the 15 minutes again: a failed one is tried sooner.
-    pushState.lastAt = nowSec();
+    // Only a send that went through starts the wait again: a failed one is tried sooner. The wait
+    // counts from the start of the send, so the pace does not drift by the time a send takes.
+    pushState.lastAt = now;
     log(`public copy sent: ${sent}. GitHub puts it online in about a minute.`);
   } catch (err) {
-    pushState.nextTryAt = nowSec() + 300;
-    log(`public copy could not be sent: ${err.message}. Trying again in 5 minutes.`);
+    pushState.nextTryAt = nowSec() + 120;
+    log(`public copy could not be sent: ${err.message}. Trying again in 2 minutes.`);
   } finally {
     pushState.busy = false;
   }
@@ -807,7 +808,7 @@ async function main() {
   if (PUBLISH) {
     log(`public copy: on. Sent every ${STATIC_EVERY_SEC / 60} min while this runs.`);
     setTimeout(pushPublicCopy, 20 * 1000);
-    setInterval(pushPublicCopy, 60 * 1000);
+    setInterval(pushPublicCopy, 15 * 1000);
   }
 }
 

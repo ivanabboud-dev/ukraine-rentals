@@ -25,7 +25,7 @@ The first start reads every listing (about 10 minutes). After that the list is s
   hour does not read everything again.
 - Every 3 hours: the frontline map. Every 6 hours: exchange rates.
 - The page asks the server for changes every 20 seconds and updates without a reload. The
-  public page gets a new copy every 15 minutes and checks for one every 2 minutes.
+  public page gets a new copy every 5 minutes and checks for one every minute.
 
 ## Where the data comes from
 
@@ -97,24 +97,24 @@ link. It is fed by the computer that runs the dashboard. Start the dashboard lik
 node server.mjs --publish
 ```
 
-Every 15 minutes the dashboard packs its data into one archive, replaces the archive kept on
+Every 5 minutes the dashboard packs its data into one archive, replaces the archive kept on
 this repository's `page-data` release and starts the "Publish page" workflow. The workflow adds
 the page files and puts both online with GitHub Pages. It needs the GitHub command line tool
 (`gh`), signed in to an account that can write to this repository.
 
 A copy was online about 30 seconds after it was sent (measured on 27 December 2026), and an
-open page looks for a new copy every 2 minutes. So the public page is at most about 18 minutes
+open page looks for a new copy every minute. So the public page is at most about 7 minutes
 behind the dashboard, and usually less.
 
 GitHub's own servers never read the listing sites. That was tried on 27 December 2026: LUN
 answers them with a bot check (HTTP 403), and LUN carries about three in four listings.
 
 - The public page follows the computer. When the dashboard stops, or runs without `--publish`,
-  the page keeps its last copy and shows how old it is. After an hour it says the feed is
+  the page keeps its last copy and shows how old it is. After 20 minutes it says the feed is
   behind. Once the frontline map in that copy is 48 hours old, the listings are hidden.
 - A copy goes out only with a usable frontline map and a complete full read in the last
   3 hours. The workflow checks the copy again before it publishes. A send that fails is tried
-  again 5 minutes later.
+  again 2 minutes later.
 - The data sits in one release file that is replaced each time. It is not in the history of the
   repository, so the repository does not grow.
 - The page asks search engines not to list it (`noindex` in `public/index.html`).
@@ -122,4 +122,5 @@ answers them with a bot check (HTTP 403), and LUN carries about three in four li
   "Unpublish site".
 - To test without sending anything: `PUBLISH_DRY_RUN=1 node server.mjs --publish` packs the
   archive into `data/publish/` and sends nothing.
-- `REBUILD_EVERY_MIN=30 node server.mjs --publish` changes the pace (5 minutes at the least).
+- `REBUILD_EVERY_MIN=15 node server.mjs --publish` slows the pace to every 15 minutes (5 minutes
+  is the fastest).

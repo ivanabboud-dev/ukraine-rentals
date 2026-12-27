@@ -10,7 +10,10 @@
   const MAP_CAP = 4000;
   const DAY = 86400;
   // The live server is asked every 20 seconds. A static copy changes only when it is rebuilt.
-  const pollMs = () => (S.meta && S.meta.mode === 'static' ? 120000 : 20000);
+  // A static copy is checked five times per rebuild, between every 30 seconds and every 2 minutes.
+  const pollMs = () => (S.meta && S.meta.mode === 'static'
+    ? Math.min(120000, Math.max(30000, (S.meta.everySec || 900) * 200))
+    : 20000);
   const SYMBOL = { UAH: '₴', USD: '$', EUR: '€' };
   const SITE_NAMES = {
     'olx.ua': 'OLX',
@@ -954,7 +957,7 @@
       }
     } else {
       const ageSec = Math.max(0, Date.now() / 1000 - m.t);
-      const staleAfter = m.mode === 'static' ? Math.max(3600, (m.everySec || 900) * 4) : Math.max(600, m.pollSec * 4);
+      const staleAfter = m.mode === 'static' ? Math.max(1200, (m.everySec || 900) * 4) : Math.max(600, m.pollSec * 4);
       age = m.t ? t('live.updated', { ago: ago(m.t) }) : '';
       if (S.failures >= 2) {
         state = 'error';
