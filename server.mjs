@@ -18,7 +18,7 @@ import zlib from 'node:zlib';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { getJson } from './lib/http.mjs';
+import { getJson, waitForNetwork } from './lib/http.mjs';
 import { parseDeepState, validateThreat, buildThreatIndex, distanceKm } from './lib/geo.mjs';
 import { sweepLun, pollLun } from './lib/lun.mjs';
 import { sweepRia, pollRia } from './lib/ria.mjs';
@@ -50,7 +50,9 @@ const CFG = {
 };
 
 const DEEPSTATE_URL = 'https://deepstatemap.live/api/history/last';
-const NBU_URL = 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json';
+// The hosts the reads depend on. If none of them accepts a connection, the network is not up.
+const NET_HOSTS = ['flatfy.ua', 'dom.ria.com', 'deepstatemap.live'];
+const NBU_URL ='https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json';
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
@@ -272,14 +274,26 @@ async function sweepSource(src, run) {
   }
 }
 
+// Right after a login or a wake-up the network can be a few seconds away. A read started then
+// fails for nothing, and the next full read is an hour later, so wait for a connection first.
+async function online(what, maxMs) {
+  const res = await waitForNetwork(NET_HOSTS, {
+    maxMs,
+    onWait: () => log(`no network yet. Waiting for a connection before the ${what}.`),
+  });
+  if (res.waited) log(res.ok ? `network is up. Going on with the ${what}.` : `still no network. Going on with the ${what} anyway.`);
+}
+
 async function fullSweep() {
   if (sweep.running) return;
   sweep.running = true;
   sweep.startedAt = nowSec();
-  sweep.triedAt = sweep.startedAt;
   sweep.progress = { lun: [0, 0], ria: [0, 0] };
-  log('full read started');
   try {
+    await online('full read');
+    sweep.startedAt = nowSec(); // the wait is not part of the read
+    sweep.triedAt = sweep.startedAt;
+    log('full read started');
     await Promise.all([sweepSource('lun', sweepLun), sweepSource('ria', sweepRia)]);
   } finally {
     sweep.running = false;
@@ -755,10 +769,25 @@ function startServer() {
 process.on('unhandledRejection', (err) => log('unhandled error:', err?.message || err));
 process.on('uncaughtException', (err) => log('uncaught error:', err?.message || err));
 
+/** True when nothing is listening on the port yet. */
+function portFree(port, host) {
+  return new Promise((resolve) => {
+    const probe = http.createServer();
+    probe.once('error', () => resolve(false));
+    probe.listen(port, host, () => probe.close(() => resolve(true)));
+  });
+}
+
 async function main() {
+  // Checked before anything is read, so a second copy stops at once and sends the sites nothing.
+  if (!ONCE && !(await portFree(PORT, HOST))) {
+    log(`port ${PORT} is in use: another copy of the dashboard is probably running. This one stops.`);
+    process.exit(1);
+  }
   if (!fs.existsSync(DATA_DIR)) await fsp.mkdir(DATA_DIR, { recursive: true });
   await loadBorder();
   await restore();
+  await online('first read', 3 * 60 * 1000);
   await Promise.all([refreshRates(), refreshFront()]);
   publish();
 

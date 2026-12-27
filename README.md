@@ -17,6 +17,8 @@ at start. Stop it with Ctrl+C. Needs Node 20 or newer, nothing to install.
 The first start reads every listing (about 10 minutes). After that the list is saved in
 `data/state.json`, so a restart shows listings at once.
 
+Only one copy can run on a port. A second one stops at once and says the port is in use.
+
 ## How it updates
 
 - Every 2 minutes: the newest ads on each site.
@@ -24,6 +26,10 @@ The first start reads every listing (about 10 minutes). After that the list is s
   find it, so one missed page never makes a listing vanish and come back. A restart within the
   hour does not read everything again.
 - Every 3 hours: the frontline map. Every 6 hours: exchange rates.
+- At start and before each full read the dashboard checks that the network is up. If it is not
+  (right after a login or a wake-up), it waits: up to 3 minutes at start, up to 10 minutes
+  before a full read. A read started with no network would fail, and the next one is an hour
+  later.
 - The page asks the server for changes every 20 seconds and updates without a reload. The
   public page gets a new copy every 5 minutes and checks for one every minute.
 
@@ -76,6 +82,7 @@ letters. Counts can differ a little between spellings, because street names matc
 - `data/`: saved state and the saved copy of the frontline map. `data/publish/` holds the last
   archive packed for the public page.
 - `.github/workflows/publish.yml`: puts the page files and the packed data online.
+- `login-item.example.plist`: a macOS login item that keeps the dashboard running.
 
 ## Build the page as plain files
 
@@ -118,9 +125,58 @@ answers them with a bot check (HTTP 403), and LUN carries about three in four li
 - The data sits in one release file that is replaced each time. It is not in the history of the
   repository, so the repository does not grow.
 - The page asks search engines not to list it (`noindex` in `public/index.html`).
-- To pause: start the dashboard without `--publish`. To take the page down: Settings, Pages,
-  "Unpublish site".
+- To pause: start the dashboard without `--publish` (stop the login item first if you use it,
+  see below). To take the page down: Settings, Pages, "Unpublish site".
 - To test without sending anything: `PUBLISH_DRY_RUN=1 node server.mjs --publish` packs the
   archive into `data/publish/` and sends nothing.
 - `REBUILD_EVERY_MIN=15 node server.mjs --publish` slows the pace to every 15 minutes (5 minutes
   is the fastest).
+
+## Keep it running on a Mac
+
+`login-item.example.plist` is a macOS login item (a LaunchAgent). It starts the dashboard with
+`--publish` when you log in and starts it again within a minute if it stops. The public page
+then gets its copies with no terminal window open.
+
+Install it (two commands):
+
+```bash
+sed "s|/Users/YOU|$HOME|g" login-item.example.plist > ~/Library/LaunchAgents/local.ukraine-rentals.dashboard.plist
+```
+
+```bash
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.ukraine-rentals.dashboard.plist
+```
+
+It expects the project in `~/Documents/Ukraine-Rentals` and Node at `/opt/homebrew/bin/node`.
+Edit the file if yours are somewhere else.
+
+- The log is `~/Library/Logs/ukraine-rentals.log`. It grows by about 50 KB a day.
+- Is it running? This shows `state = running`:
+
+  ```bash
+  launchctl print gui/$(id -u)/local.ukraine-rentals.dashboard | grep state
+  ```
+
+- Restart it, for example after a change to the code:
+
+  ```bash
+  launchctl kickstart -k gui/$(id -u)/local.ukraine-rentals.dashboard
+  ```
+
+- Stop it until the next login (stopping the process with `kill` is not enough, it starts again):
+
+  ```bash
+  launchctl bootout gui/$(id -u)/local.ukraine-rentals.dashboard
+  ```
+
+- Remove it for good: stop it, then delete
+  `~/Library/LaunchAgents/local.ukraine-rentals.dashboard.plist`.
+- While it runs it holds port 4820. A second `node server.mjs` stops at once with "port 4820 is
+  in use". To run the dashboard by hand, stop the login item first.
+- To change the pace, add `REBUILD_EVERY_MIN` to `EnvironmentVariables` in the installed file,
+  then stop it and load it again with the `bootstrap` command above.
+- macOS lists it in System Settings, General, Login Items, under "Allow in the Background",
+  most likely as "node". Switching it off there disables it.
+- It does not keep the Mac awake. A Mac that sleeps or is switched off sends nothing, and the
+  public page shows how old its copy is.
