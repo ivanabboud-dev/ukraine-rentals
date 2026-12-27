@@ -569,15 +569,19 @@ async function pushPublicCopy() {
     await fsp.mkdir(PUBLISH_DIR, { recursive: true });
     await Promise.all(Object.entries(files).map(([name, buffer]) => writeBuffer(path.join(PUBLISH_DIR, name), buffer)));
     const archive = path.join(PUBLISH_DIR, PUBLISH_ARCHIVE);
-    await runTool('tar', ['-czf', archive, '-C', PUBLISH_DIR, ...Object.keys(files)], 60000);
-    pushState.lastAt = nowSec();
+    // The archive is public: plain format, no account name, no macOS extras in its headers.
+    const plain = ['--format', 'ustar', '--no-xattrs', '--no-mac-metadata', '--uid', '0', '--gid', '0', '--uname', '', '--gname', ''];
+    await runTool('tar', ['-czf', archive, ...plain, '-C', PUBLISH_DIR, ...Object.keys(files)], 60000);
     pushState.lastNote = '';
     if (PUBLISH_DRY_RUN) {
+      pushState.lastAt = nowSec();
       log(`public copy packed, not sent (dry run): ${sent}.`);
       return;
     }
     await runTool('gh', ['release', 'upload', PUBLISH_RELEASE, archive, '--clobber'], 180000);
     await runTool('gh', ['workflow', 'run', PUBLISH_WORKFLOW, '--ref', 'main'], 60000);
+    // Only a send that went through starts the 15 minutes again: a failed one is tried sooner.
+    pushState.lastAt = nowSec();
     log(`public copy sent: ${sent}. GitHub puts it online in about a minute.`);
   } catch (err) {
     pushState.nextTryAt = nowSec() + 300;
