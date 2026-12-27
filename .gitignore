@@ -2,5 +2,6 @@
 data/state.json
 data/front-cache.json
 public/data/
+data/publish/
 *.tmp
 .DS_Store

@@ -24,7 +24,8 @@ The first start reads every listing (about 10 minutes). After that the list is s
   find it, so one missed page never makes a listing vanish and come back. A restart within the
   hour does not read everything again.
 - Every 3 hours: the frontline map. Every 6 hours: exchange rates.
-- The page asks the server for changes every 20 seconds and updates without a reload.
+- The page asks the server for changes every 20 seconds and updates without a reload. The
+  public page gets a new copy every 15 minutes and checks for one every 2 minutes.
 
 ## Where the data comes from
 
@@ -72,9 +73,9 @@ letters. Counts can differ a little between spellings, because street names matc
 - `lib/`: one file per source, plus distance maths and Ukrainian to Latin spelling.
 - `public/`: the page (`index.html`, `styles.css`, `app.js`, and its text in `i18n.js`).
 - `public/data/`: the published files the page reads. Rebuilt by the server.
-- `data/`: saved state and the saved copy of the frontline map.
-
-- `.github/workflows/refresh.yml`: the timer that rebuilds the public page.
+- `data/`: saved state and the saved copy of the frontline map. `data/publish/` holds the last
+  archive packed for the public page.
+- `.github/workflows/publish.yml`: puts the page files and the packed data online.
 
 ## Build the page as plain files
 
@@ -89,18 +90,32 @@ so a copy with a gap in it is never published over a good one.
 
 ## The public page
 
-Not switched on yet. Tested on 27 December 2026: GitHub's servers can read the frontline map,
-the exchange rates and DOM.RIA, but LUN answers them with a bot check (HTTP 403). A build there
-would carry DOM.RIA only, so `--once` stops without publishing. Until that is decided, the
-workflow in `.github/workflows/refresh.yml` runs by hand only and publishes nothing.
+https://ivanabboud-dev.github.io/ukraine-rentals/ shows the same list to anyone who has the
+link. It is fed by the computer that runs the dashboard. Start the dashboard like this:
 
-The plan it was written for: GitHub runs the workflow every 15 minutes (its timer can run late),
-builds the data with `--once` and publishes the `public` folder with GitHub Pages. The listings
-saved between runs live in the workflow's cache, not in the repository.
+```bash
+node server.mjs --publish
+```
 
-- If a run fails, the last good copy stays up and the page shows how old it is.
+Every 15 minutes the dashboard packs its data into one archive, replaces the archive kept on
+this repository's `page-data` release and starts the "Publish page" workflow. The workflow adds
+the page files and puts both online with GitHub Pages. It needs the GitHub command line tool
+(`gh`), signed in to an account that can write to this repository.
+
+GitHub's own servers never read the listing sites. That was tried on 27 December 2026: LUN
+answers them with a bot check (HTTP 403), and LUN carries about three in four listings.
+
+- The public page follows the computer. When the dashboard stops, or runs without `--publish`,
+  the page keeps its last copy and shows how old it is. After an hour it says the feed is
+  behind. Once the frontline map in that copy is 48 hours old, the listings are hidden.
+- A copy goes out only with a usable frontline map and a complete full read in the last
+  3 hours. The workflow checks the copy again before it publishes. A send that fails is tried
+  again 5 minutes later.
+- The data sits in one release file that is replaced each time. It is not in the history of the
+  repository, so the repository does not grow.
 - The page asks search engines not to list it (`noindex` in `public/index.html`).
-- GitHub switches a timer off after 60 days without a change to the repository. It sends an
-  email first; "Enable workflow" on the Actions tab turns it back on.
-- To pause: Actions tab, "Refresh listings", "Disable workflow". To take the page down:
-  Settings, Pages, "Unpublish site".
+- To pause: start the dashboard without `--publish`. To take the page down: Settings, Pages,
+  "Unpublish site".
+- To test without sending anything: `PUBLISH_DRY_RUN=1 node server.mjs --publish` packs the
+  archive into `data/publish/` and sends nothing.
+- `REBUILD_EVERY_MIN=30 node server.mjs --publish` changes the pace (5 minutes at the least).

@@ -1,0 +1,63 @@
+# Puts the page online with GitHub Pages.
+#
+# The listings are not read here: the listing sites refuse GitHub's servers. The computer that
+# runs the dashboard with --publish packs the data, replaces the archive on the "page-data"
+# release and then starts this workflow, which adds the page files and publishes both.
+
+name: Publish page
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the data packed by the dashboard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download page-data --repo "$GITHUB_REPOSITORY" --pattern page-data.tar.gz --dir "$RUNNER_TEMP"
+          mkdir -p public/data
+          tar -xzf "$RUNNER_TEMP/page-data.tar.gz" -C public/data meta.json listings.json front.json
+
+      - name: Check the copy before it goes out
+        run: |
+          node -e '
+            const fs = require("fs");
+            const read = (name) => JSON.parse(fs.readFileSync("public/data/" + name, "utf8"));
+            const meta = read("meta.json");
+            const listings = read("listings.json");
+            read("front.json");
+            if (meta.mode !== "static") throw new Error("the data is not a copy made for a static page");
+            if (meta.v !== listings.v) throw new Error("the status file and the listings are from different moments");
+            if (!meta.front || !meta.front.ok) throw new Error("the copy has no frontline map");
+            if (!Array.isArray(listings.rows) || !listings.rows.length) throw new Error("the copy has no listings");
+            const minutes = Math.round((Date.now() / 1000 - meta.t) / 60);
+            console.log(listings.rows.length + " listings, version " + meta.v + ", " + minutes + " min old");
+          '
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+
+      - name: Publish
+        id: deploy
+        uses: actions/deploy-pages@v5

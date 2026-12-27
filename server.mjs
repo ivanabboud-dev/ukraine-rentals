@@ -1,6 +1,8 @@
 // Ukraine rentals: live feed and local web server.
 //
 //   node server.mjs          start the live dashboard at http://localhost:4820
+//   node server.mjs --publish  the same, and also send a copy to the public page every 15 minutes.
+//                            Needs the GitHub command line tool (gh), signed in.
 //   node server.mjs --once   refresh once, write public/data/*.json, then exit (for a static host).
 //                            Exits with an error, and should not be published, if a source or the
 //                            frontline map could not be read.
@@ -13,6 +15,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { getJson } from './lib/http.mjs';
@@ -26,7 +29,8 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const OUT_DIR = path.join(PUBLIC_DIR, 'data');
 
 const ONCE = process.argv.includes('--once');
-// How often the static host runs --once. Only used to tell the page what pace to expect.
+const PUBLISH = process.argv.includes('--publish') && !ONCE;
+// How often a static copy is rebuilt: the pace of --publish, and what the page is told to expect.
 const STATIC_EVERY_SEC = Math.max(5, Number(process.env.REBUILD_EVERY_MIN) || 15) * 60;
 const PORT = Number(process.env.PORT || 4820);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -384,7 +388,7 @@ function buildPayload() {
   return { payload: { cols: COLS, regions, sites, cities, rows }, counts };
 }
 
-function buildMeta(counts) {
+function buildMeta(counts, staticCopy = ONCE) {
   const direct = (id, name, url, note) => {
     const s = sourceStatus[id];
     return {
@@ -397,8 +401,8 @@ function buildMeta(counts) {
   return {
     v: version,
     t: publishedAt,
-    mode: ONCE ? 'static' : 'server',
-    everySec: ONCE ? STATIC_EVERY_SEC : 0,
+    mode: staticCopy ? 'static' : 'server',
+    everySec: staticCopy ? STATIC_EVERY_SEC : 0,
     pollSec: CFG.quickMs / 1000,
     fullSec: CFG.fullMs / 1000,
     floorKm: CFG.floorKm,
@@ -488,6 +492,99 @@ async function writeBuffer(file, buffer) {
 
 async function writeJson(file, object) {
   await writeBuffer(file, Buffer.from(JSON.stringify(object)));
+}
+
+// Reasons a copy must not go out. A copy with a gap in it never replaces the one already public.
+// The one-off build is strict: it also stops when a source failed or was only partly read,
+// because it has no later run of its own to put that right. The live server keeps the ads it
+// already has through such a read, so its copy goes out with the source marked on the page.
+function copyProblems(strict) {
+  const problems = [];
+  if (!front.index || !published.front) problems.push('no usable frontline map');
+  for (const [src, s] of Object.entries(sourceStatus)) {
+    if (strict) {
+      if (!s.ok) problems.push(`${src}: ${s.lastError || 'could not be read'}`);
+      else if (s.partial) problems.push(`${src}: read was incomplete`);
+    } else if (s.ok === null) {
+      problems.push(`${src}: not read yet`);
+    }
+  }
+  if (nowSec() - sweep.goodAt > 3 * 3600) problems.push('no complete full read in the last 3 hours');
+  if (!published.listings || !lastCounts?.total) problems.push('no listings to publish');
+  return problems;
+}
+
+// ---------------------------------------------------------------- the public copy (--publish)
+//
+// With --publish this computer also feeds a public page on GitHub Pages. Every few minutes it
+// packs the data files into one archive, replaces the archive kept on the repository's
+// "page-data" release, and starts the "Publish page" workflow. The workflow puts that archive
+// and the page files online. GitHub's own servers never read the listing sites.
+
+const PUBLISH_DIR = path.join(DATA_DIR, 'publish');
+const PUBLISH_RELEASE = 'page-data';
+const PUBLISH_ARCHIVE = 'page-data.tar.gz';
+const PUBLISH_WORKFLOW = 'publish.yml';
+const PUBLISH_DRY_RUN = process.env.PUBLISH_DRY_RUN === '1'; // pack the archive, send nothing
+const pushState = { busy: false, lastAt: 0, nextTryAt: 0, lastNote: '' };
+
+function runTool(cmd, args, timeoutMs) {
+  const env = {
+    ...process.env,
+    PATH: `${process.env.PATH || ''}:/opt/homebrew/bin:/usr/local/bin`,
+    COPYFILE_DISABLE: '1', // keeps macOS side files out of the archive
+    GH_PROMPT_DISABLED: '1',
+    GH_NO_UPDATE_NOTIFIER: '1',
+  };
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { cwd: ROOT, timeout: timeoutMs, env }, (err, stdout, stderr) => {
+      if (!err) return resolve(stdout);
+      const reason = err.killed
+        ? `no answer after ${timeoutMs / 1000} s`
+        : String(stderr).trim().split('\n')[0] || err.message;
+      reject(new Error(`${cmd} ${args.slice(0, 2).join(' ')}: ${reason}`));
+    });
+  });
+}
+
+async function pushPublicCopy() {
+  const now = nowSec();
+  if (pushState.busy || now < pushState.nextTryAt || now - pushState.lastAt < STATIC_EVERY_SEC) return;
+  const problems = copyProblems(false);
+  if (problems.length) {
+    const note = `public copy not sent: ${problems.join('; ')}. Checking again each minute.`;
+    if (note !== pushState.lastNote) log(note);
+    pushState.lastNote = note;
+    return;
+  }
+  pushState.busy = true;
+  try {
+    // Taken in one go, so the three files always describe the same moment.
+    const files = {
+      'meta.json': Buffer.from(JSON.stringify(buildMeta(lastCounts, true))),
+      'listings.json': published.listings.raw,
+      'front.json': published.front.raw,
+    };
+    const sent = `${lastCounts.total} listings, version ${version}`;
+    await fsp.mkdir(PUBLISH_DIR, { recursive: true });
+    await Promise.all(Object.entries(files).map(([name, buffer]) => writeBuffer(path.join(PUBLISH_DIR, name), buffer)));
+    const archive = path.join(PUBLISH_DIR, PUBLISH_ARCHIVE);
+    await runTool('tar', ['-czf', archive, '-C', PUBLISH_DIR, ...Object.keys(files)], 60000);
+    pushState.lastAt = nowSec();
+    pushState.lastNote = '';
+    if (PUBLISH_DRY_RUN) {
+      log(`public copy packed, not sent (dry run): ${sent}.`);
+      return;
+    }
+    await runTool('gh', ['release', 'upload', PUBLISH_RELEASE, archive, '--clobber'], 180000);
+    await runTool('gh', ['workflow', 'run', PUBLISH_WORKFLOW, '--ref', 'main'], 60000);
+    log(`public copy sent: ${sent}. GitHub puts it online in about a minute.`);
+  } catch (err) {
+    pushState.nextTryAt = nowSec() + 300;
+    log(`public copy could not be sent: ${err.message}. Trying again in 5 minutes.`);
+  } finally {
+    pushState.busy = false;
+  }
 }
 
 // ---------------------------------------------------------------- saving between restarts
@@ -677,14 +774,7 @@ async function main() {
     await writeStatic();
 
     // Fail closed: a copy with a gap in it must not replace the one already published.
-    const problems = [];
-    if (!front.index) problems.push('no usable frontline map');
-    for (const [src, s] of Object.entries(sourceStatus)) {
-      if (!s.ok) problems.push(`${src}: ${s.lastError || 'could not be read'}`);
-      else if (s.partial) problems.push(`${src}: read was incomplete`);
-    }
-    if (nowSec() - sweep.goodAt > 3 * 3600) problems.push('no complete full read in the last 3 hours');
-    if (!published.listings || !lastCounts?.total) problems.push('no listings to publish');
+    const problems = copyProblems(true);
     if (problems.length) {
       log('one-off refresh FAILED. Do not publish this copy:', problems.join('; '));
       process.exit(1);
@@ -710,6 +800,11 @@ async function main() {
   setInterval(() => refreshFront().then((changed) => changed && publish()), CFG.frontMs);
   setInterval(refreshRates, CFG.ratesMs);
   setInterval(() => unsaved && !sweep.running && persist(), 10 * 60 * 1000);
+  if (PUBLISH) {
+    log(`public copy: on. Sent every ${STATIC_EVERY_SEC / 60} min while this runs.`);
+    setTimeout(pushPublicCopy, 20 * 1000);
+    setInterval(pushPublicCopy, 60 * 1000);
+  }
 }
 
 main().catch((err) => {

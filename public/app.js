@@ -1331,7 +1331,8 @@
       S.failures = 0;
       if (meta.v !== S.version && !meta.front.expired) {
         try {
-          onData(await getJson('data/listings.json'));
+          // The version in the address keeps a cache in between from handing back an older list.
+          onData(await getJson(`data/listings.json?v=${meta.v}`));
         } catch (err) {
           if (err.status === 503) S.notReady = true;
           else throw err;
