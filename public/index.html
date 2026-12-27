@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>2-bedroom rentals in Ukraine, away from the front line</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Live list of 2-room and 3-room flats and houses for long-term rent in Ukraine, with prices and locations from DOM.RIA, LUN, OLX and Rieltor. Places near the front line are left out.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com https://unpkg.com; img-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#232629" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://market-images.lunstatic.net">
+<link rel="preconnect" href="https://cdn.riastatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&family=Source+Serif+4:opsz,wght@8..60,500&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" integrity="sha384-nblAP2mo2pVPyMQZDw9Xy9Cwgs9lowushAYep4w5+Q9kF4Ibf3n0B/gCMVdR+Vqy" crossorigin="anonymous">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#results" data-i18n="skip">Skip to listings</a>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="masthead-bar">
+      <p class="wordmark" translate="no" data-i18n="brand">Ukraine rentals</p>
+      <nav class="jump" aria-label="On this page" data-i18n-aria="nav.label">
+        <a href="#market" data-i18n="nav.market">Rent by place</a>
+        <a href="#front" data-i18n="nav.front">Frontline rule</a>
+        <a href="#sources" data-i18n="nav.sources">Sources</a>
+      </nav>
+      <div class="segmented lang" role="group" aria-label="Language" data-i18n-aria="lang.label">
+        <button type="button" data-lang="en" lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="ru" lang="ru" aria-pressed="false">Русский</button>
+      </div>
+      <div class="live" id="live" data-state="loading">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="liveState" role="status" aria-live="polite">Connecting to the feed…</span>
+        <span class="live-age" id="liveAge"></span>
+      </div>
+    </div>
+    <h1 data-i18n="h1">2-bedroom homes to rent in Ukraine, away from the front line</h1>
+    <p class="lede" id="lede">Loading listings from DOM.RIA and LUN…</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="layout">
+    <aside class="filters-col">
+      <details class="filters" id="filtersBox" open>
+        <summary>
+          <i class="ph-bold ph-sliders-horizontal" aria-hidden="true"></i>
+          <span data-i18n="filters.title">Filters</span>
+          <span class="filters-count" id="filtersCount"></span>
+        </summary>
+        <form id="filters" autocomplete="off" novalidate>
+          <div class="field">
+            <label for="f-q" data-i18n="q.label">Search place or street</label>
+            <input type="search" id="f-q" name="q" placeholder="Lviv, Obolon, Khreshchatyk…" data-i18n-ph="q.placeholder" inputmode="search" spellcheck="false">
+          </div>
+
+          <fieldset class="field">
+            <legend data-i18n="rooms.legend">Rooms</legend>
+            <div class="chips">
+              <label class="chip"><input type="checkbox" name="r2" checked><span data-i18n="rooms.2">2 rooms</span></label>
+              <label class="chip"><input type="checkbox" name="r3"><span data-i18n="rooms.3">3 rooms</span></label>
+            </div>
+            <p class="hint" data-i18n="rooms.hint">Ukrainian ads count rooms, not bedrooms. A 2-room home is usually 1 bedroom plus a living room that can serve as a second bedroom. Add 3 rooms for 2 bedrooms and a separate living room.</p>
+            <label class="check"><input type="checkbox" name="b2"><span data-i18n="rooms.b2">Ad text says 2 bedrooms</span></label>
+          </fieldset>
+
+          <fieldset class="field">
+            <legend data-i18n="type.legend">Home type</legend>
+            <div class="chips">
+              <label class="chip"><input type="checkbox" name="flat" checked><span data-i18n="type.flat">Flats</span></label>
+              <label class="chip"><input type="checkbox" name="house" checked><span data-i18n="type.house">Houses</span></label>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="f-region" data-i18n="region.label">Region</label>
+            <select id="f-region" name="region"><option value="" data-i18n="region.all">All regions</option></select>
+          </div>
+          <div class="field">
+            <label for="f-city" data-i18n="city.label">City or town</label>
+            <select id="f-city" name="city"><option value="" data-i18n="city.all">All places</option></select>
+          </div>
+
+          <fieldset class="field">
+            <legend><span data-i18n="rent.legend">Rent per month</span>, <span id="curLabel">UAH</span></legend>
+            <div class="pair">
+              <div>
+                <label for="f-pmin" class="sub" data-i18n="rent.from">From</label>
+                <input type="number" id="f-pmin" name="pmin" min="0" step="500" inputmode="numeric">
+              </div>
+              <div>
+                <label for="f-pmax" class="sub" data-i18n="rent.to">To</label>
+                <input type="number" id="f-pmax" name="pmax" min="0" step="500" inputmode="numeric">
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="f-amin" data-i18n="area.label">Smallest area, m²</label>
+            <input type="number" id="f-amin" name="amin" min="0" step="5" inputmode="numeric">
+          </div>
+
+          <div class="field">
+            <label for="f-km"><span data-i18n="km.before">Keep at least</span> <output id="kmOut" for="f-km">100</output> <span data-i18n="km.after">km from the fighting</span></label>
+            <input type="range" id="f-km" name="km" min="50" max="300" step="10" value="100">
+            <p class="hint" id="kmHint" data-i18n="km.hint">Measured to occupied land, the grey zone and the Russian border.</p>
+          </div>
+
+          <fieldset class="field">
+            <legend data-i18n="site.legend">Listing site</legend>
+            <div class="stack" id="siteChecks"></div>
+          </fieldset>
+
+          <fieldset class="field">
+            <legend data-i18n="only.legend">Only show</legend>
+            <div class="stack">
+              <label class="check"><input type="checkbox" name="owner"><span data-i18n="only.owner">From the owner, no agent</span></label>
+              <label class="check"><input type="checkbox" name="checked"><span data-i18n="only.checked">Checked by DOM.RIA</span></label>
+              <label class="check"><input type="checkbox" name="power"><span data-i18n="only.power">Backup power in the building</span></label>
+              <label class="check"><input type="checkbox" name="pets"><span data-i18n="only.pets">Pets allowed</span></label>
+              <label class="check"><input type="checkbox" name="photo"><span data-i18n="only.photo">Has a photo</span></label>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="f-age" data-i18n="age.label">Posted</label>
+            <select id="f-age" name="age">
+              <option value="" data-i18n="age.any">Any time</option>
+              <option value="1" data-i18n="age.1">Last 24 hours</option>
+              <option value="3" data-i18n="age.3">Last 3 days</option>
+              <option value="7" data-i18n="age.7">Last 7 days</option>
+              <option value="30" data-i18n="age.30">Last 30 days</option>
+            </select>
+          </div>
+
+          <button type="button" class="btn btn-quiet" id="resetBtn" data-i18n="reset">Reset filters</button>
+        </form>
+      </details>
+    </aside>
+
+    <section class="results" id="results" aria-labelledby="resultsTitle" tabindex="-1">
+      <div class="city-strip-wrap">
+        <h2 class="visually-hidden" id="cityStripTitle" data-i18n="strip.title">Places with the most listings</h2>
+        <div class="city-strip" id="cityStrip" role="group" aria-labelledby="cityStripTitle"></div>
+      </div>
+
+      <div class="toolbar">
+        <h2 id="resultsTitle" class="count"><span id="countNum">0</span> <span id="countWord" data-i18n="count.word">listings</span></h2>
+        <div class="toolbar-controls">
+          <div class="control">
+            <label for="sort" data-i18n="sort.label">Sort</label>
+            <select id="sort">
+              <option value="new" data-i18n="sort.new">Newest first</option>
+              <option value="cheap" data-i18n="sort.cheap">Rent, low to high</option>
+              <option value="dear" data-i18n="sort.dear">Rent, high to low</option>
+              <option value="big" data-i18n="sort.big">Area, large to small</option>
+              <option value="sqm" data-i18n="sort.sqm">Cheapest per m²</option>
+              <option value="far" data-i18n="sort.far">Farthest from the fighting</option>
+            </select>
+          </div>
+          <div class="segmented" role="group" aria-label="Currency" data-i18n-aria="cur.label">
+            <button type="button" data-cur="UAH" aria-pressed="true">UAH</button>
+            <button type="button" data-cur="USD" aria-pressed="false">USD</button>
+            <button type="button" data-cur="EUR" aria-pressed="false">EUR</button>
+          </div>
+          <div class="segmented" role="group" aria-label="View" data-i18n-aria="view.label">
+            <button type="button" data-view="list" aria-pressed="true"><i class="ph-bold ph-rows" aria-hidden="true"></i><span data-i18n="view.list">List</span></button>
+            <button type="button" data-view="map" aria-pressed="false"><i class="ph-bold ph-map-trifold" aria-hidden="true"></i><span data-i18n="view.map">Map</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="newbar" id="newBar" hidden>
+        <span id="newBarText"></span>
+        <button type="button" class="btn btn-small" id="newBarBtn" data-i18n="newbar.btn">Show them</button>
+      </div>
+
+      <div class="notice" id="notice" hidden></div>
+
+      <div class="grid" id="grid" aria-busy="true"></div>
+      <div class="sentinel" id="sentinel" aria-hidden="true"></div>
+      <p class="end-note" id="endNote" hidden></p>
+
+      <div class="map-wrap" id="mapWrap" hidden>
+        <p class="map-note" id="mapNote"></p>
+        <div id="map" class="map" role="application" aria-label="Map of listings. The list view has the same listings as text." data-i18n-aria="map.aria"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" id="market" aria-labelledby="marketTitle">
+    <h2 id="marketTitle" data-i18n="market.title">Rent by place</h2>
+    <p class="panel-lede" data-i18n="market.lede">Places that match your filters, largest first. Pick one to narrow the list.</p>
+    <div class="table-scroll">
+      <table class="market" id="marketTable">
+        <thead>
+          <tr>
+            <th scope="col" data-i18n="market.place">Place</th>
+            <th scope="col" data-i18n="market.region">Region</th>
+            <th scope="col" class="num" data-i18n="market.n">Listings</th>
+            <th scope="col" class="num" data-i18n="market.mid">Middle rent</th>
+            <th scope="col" class="num" data-i18n="market.min">Cheapest</th>
+            <th scope="col" class="num" data-i18n="market.km">From the fighting</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="two-up">
+    <section class="panel" id="front" aria-labelledby="frontTitle">
+      <h2 id="frontTitle" data-i18n="front.title">How the frontline rule works</h2>
+      <p id="frontText"></p>
+      <p id="frontHidden"></p>
+      <p class="warn" id="frontWarn" data-i18n="front.warn">No part of Ukraine is out of range of missiles and drones. This rule only removes places close to ground fighting and to the Russian border.</p>
+      <p class="fine" id="frontSource"></p>
+    </section>
+
+    <section class="panel" id="sources" aria-labelledby="sourcesTitle">
+      <h2 id="sourcesTitle" data-i18n="sources.title">Where the listings come from</h2>
+      <ul class="sources" id="sourcesList"></ul>
+      <p class="fine" id="ratesNote"></p>
+    </section>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p data-i18n="footer">Prices and details are copied from the listing sites as posted. Open the ad on its own site before you rely on anything here. A home posted twice with the same building, floor, size and rent is shown once.</p>
+  </div>
+</footer>
+
+<script src="i18n.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

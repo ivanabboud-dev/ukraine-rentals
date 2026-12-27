@@ -1,0 +1,46 @@
+name: Refresh listings
+
+# Test run: reads the sources from a GitHub runner and reports the result. Nothing is published.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REBUILD_EVERY_MIN: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Restore the listings saved by the last run
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            data/state.json
+            data/front-cache.json
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: state-
+
+      - name: Read the sources and build the page data
+        run: node server.mjs --once
+
+      - name: Save the listings for the next run
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            data/state.json
+            data/front-cache.json
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}

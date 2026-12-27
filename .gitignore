@@ -1,0 +1,6 @@
+# Saved state and built data: rebuilt on every run, never committed.
+data/state.json
+data/front-cache.json
+public/data/
+*.tmp
+.DS_Store
